@@ -194,7 +194,26 @@ $('licence').addEventListener('click', ev => { if (ev.target === $('licence')) $
   function open(s) {
     editing = s;
     nm.value = s?.name || ''; ds.value = s?.description || ''; bd.value = s?.body || '';
+    showTools(s);
     edit.hidden = false; ssay(''); (s ? bd : nm).focus();
+  }
+
+  // Read-only view of a skill's tools: name, description, sites, parameters and code.
+  function showTools(s) {
+    const box = $('skillTools'); box.replaceChildren();
+    $('skillToolsField').hidden = !s?.tools?.length;
+    for (const t of s?.tools || []) {
+      const d = document.createElement('details');
+      const sum = document.createElement('summary');
+      sum.textContent = `${s.name}.${t.name}`;
+      const sp = document.createElement('span'); sp.textContent = t.description || ''; sum.append(sp);
+      const meta = document.createElement('div'); meta.className = 't-meta';
+      const params = Object.keys(t.parameters?.properties || {});
+      meta.textContent = `Runs on ${s.sites.join(', ')} · timeout ${t.timeout_s || 120}s · args: ${params.join(', ') || 'none'}`;
+      const pre = document.createElement('pre'); pre.textContent = t.code;
+      d.append(sum, meta, pre);
+      box.append(d);
+    }
   }
 
   async function render() {
@@ -204,10 +223,19 @@ $('licence').addEventListener('click', ev => { if (ev.target === $('licence')) $
       const what = document.createElement('div'); what.className = 'what';
       const b = document.createElement('b'); b.textContent = s.name;
       const small = document.createElement('small');
-      small.textContent = (s.description || 'No description') +
-        (s.tools?.length ? ` · ${s.tools.length} tool${s.tools.length === 1 ? '' : 's'} (${s.tools.map(t => t.name).join(', ')}) on ${s.sites.join(', ')}` : '') +
-        ` · updated ${new Date(s.updated).toLocaleDateString()}`;
+      small.textContent = (s.description || 'No description') + ` · updated ${new Date(s.updated).toLocaleDateString()}`;
       what.append(b, small);
+      if (s.tools?.length) {
+        const chips = document.createElement('div'); chips.className = 'tool-chips';
+        for (const t of s.tools) {
+          const c = document.createElement('span'); c.className = 'tool-chip';
+          c.textContent = `${s.name}.${t.name}`; c.title = t.description || '';
+          chips.append(c);
+        }
+        const st = document.createElement('span'); st.className = 'tool-sites'; st.textContent = 'on ' + s.sites.join(', ');
+        chips.append(st);
+        what.append(chips);
+      }
       const btns = document.createElement('div'); btns.className = 'btns';
       btns.append(
         btn('Edit', () => open(s)),
