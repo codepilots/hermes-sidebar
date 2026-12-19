@@ -6,7 +6,7 @@ hermes-outrigger plugin (tools: `get_page`, `get_selection`, `list_tabs`,
 reviewer). Ranked by how much they address problems seen in real use.
 
 Status: 1-14 implemented (2026-11-17). 13 phase 2 became the Outrigger platform
-(hermes-outrigger docs/platform.md, P1-P4); phase 1's header picker is covered by /model. 15 (scheduled browser scripts) and 16 (the agent's name) are proposed; round 3 (17-26) at the end.
+(hermes-outrigger docs/platform.md, P1-P4); phase 1's header picker is covered by /model. 15 (scheduled browser scripts) and 16 (the agent's name) are proposed; round 3 (17-26) and round 4 (27-34, scheduled 2026-12-19) at the end.
 
 ---
 
@@ -1023,3 +1023,98 @@ Better than new tools: add site recipes to `attached-browser-research`, for
 example how to read a long Slack or Discord thread or an infinite-scroll
 feed with `snapshot` and `scroll`, or a private repo's PR diff from the page.
 Build a dedicated extractor only if a recipe proves too slow or unreliable.
+
+---
+
+# Round 4: lessons from driving Copilot (2026-12-19)
+
+Context: on 2026-12-19 the sidebar served as an inference route. A terminal session
+borrowed it (shared clients), loaded the browser-held `copilot-chat` skill and had
+Copilot write a 39k-character demo site.
+
+Schedule: 27-29 first, in that order, then 30-34.
+
+## 27. Large results come back whole — scheduled, first
+
+**Problem.** The gateway caps a tool result at 20k characters. Copilot's page came back
+truncated, and the page couldn't fetch() to the laptop. It needed a gzip-in-a-URL
+workaround through a throwaway local receiver, and that left a stray tab open.
+
+**Proposal.** When a result is over the cap and the client belongs to you (API key or
+admin token), the gateway saves the full text under
+`plugin-data/outrigger/results/` and returns the truncated text plus `full_path`.
+Hermes reads the rest with its file tools. Paired users keep plain truncation, since
+they have no file tools. The WebSocket already allows 4 MB messages.
+
+## 28. Skills that ship their own tools — scheduled, second
+
+**Problem.** Every Copilot step was a hand-written run_js: typing, sending, polling and
+finding the reply in a SPAN. That's slow, fragile, and either needs an approval per
+step or a blanket "allow code on this site".
+
+**Proposal.**
+- A browser-held skill can declare `tools: [{name, description, parameters, code}]`
+  and `sites: [hosts]`.
+- Each tool is offered to Hermes as `<skill>.<tool>`, for example `copilot-chat.ask`.
+  The code is the body of an async function that receives `args` and runs in a tab
+  on one of the skill's sites.
+- You approve the code once, when the skill is saved: the skill_save card shows it
+  in full. After that the tools run like `auto` tools, but only on tabs whose host
+  matches `sites`.
+- Editing the skill means a new save card.
+
+## 29. `wait_until`: wait in the browser, not over the lane — scheduled, third
+
+**Problem.** Waiting for Copilot took about six sleep-then-poll round trips through the
+gateway.
+
+**Proposal.** A `wait_until {js, timeout_s, interval_ms, stable}` browser tool. It
+evaluates a JS condition in the page until the result is truthy (or, with `stable`,
+unchanged across two polls), then returns that value. It runs code, so it has the
+`code` approval class and per-site grants apply. Maximum 300 s.
+
+## 30. Pinned snippets instead of blanket code grants — scheduled
+
+**Problem.** For run_js the choice is a card every time, or "allow code on this site"
+for the whole conversation.
+
+**Proposal.** Approve a named, hashed snippet once ("copilot-chat: send"). Partly
+covered by 28. What's left is ad-hoc run_js that Hermes reuses within a session.
+
+## 31. Say why `outrigger_tools` is empty — scheduled
+
+**Problem.** A stale chat binding showed up only as `{"clients": []}`, and the
+`/v1/outrigger/ws not mounted` warning sat in errors.log.
+
+**Proposal.** When no client is found, `outrigger_tools` and `outrigger_call` return a
+`why`: not bound to this session, token clients serve only their own chats, sharing
+is off on the gateway or the client, the route isn't mounted (restart the gateway),
+or no clients are connected. The sidebar's status tooltip also shows gateway
+warnings.
+
+## 32. Feature negotiation, so restart order doesn't matter — scheduled
+
+**Problem.** Plugin changes need a gateway restart, and reloading the extension first
+broke `skills.update` with `unknown_type`.
+
+**Proposal.** `welcome.features` lists what the gateway supports (skills, share,
+artifacts and so on). The sidebar only sends what's listed and shows "gateway needs a
+restart for X" otherwise.
+
+## 33. Token management in the sidebar — scheduled
+
+**Problem.** Going from a non-admin token to an admin one and revoking the old one was
+all done by hand, and the tokens travelled through chat.
+
+**Proposal.** The options page shows what the current credential can do (owner or
+token, admin, sharing allowed, toolset). Pairing works by a one-time code or a QR
+code shown by `hermes outrigger pair --qr`, so no token is pasted into chat.
+
+## 34. A "borrowed by" strip in the panel — scheduled
+
+**Problem.** After the one borrow card, borrowed activity mixes into the chat log with
+only a small tag.
+
+**Proposal.** A strip listing the sessions currently allowed to borrow: source, first
+request, call count and time of the last call. Each has a revoke button, which clears
+that session from `borrowers` and its grants.
