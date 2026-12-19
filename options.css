@@ -52,6 +52,17 @@ code{font-family:var(--mono);font-size:.88em;background:var(--code-bg);border:1p
 .sub.off{opacity:.45;pointer-events:none}
 .sub-title{display:block;font-size:12px;font-weight:600;margin:0 0 8px}
 .sub-title .hint{font-weight:400;color:var(--faint)}
+.skill-list:empty::before{content:'No skills yet.';color:var(--faint);font-size:13px}
+.skill-item{display:flex;gap:12px;align-items:flex-start;padding:10px 0}
+.skill-item + .skill-item{border-top:1px solid var(--border)}
+.skill-item .what{flex:1;min-width:0}
+.skill-item b{display:block;font-family:var(--mono);font-size:13px;font-weight:600}
+.skill-item small{display:block;color:var(--muted);font-size:12px;margin-top:3px;line-height:1.5}
+.skill-item .btns{display:flex;gap:6px;flex:none}
+.skill-item .btn{padding:4px 10px;font-size:12px}
+.skill-edit{margin-top:16px}
+#skillSt{font-size:12px}
+#skillSt.ok{color:var(--ok)} #skillSt.bad{color:var(--err-ink)}
 .cats{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin-bottom:14px}
 .cats label{display:flex;align-items:center;gap:7px;font-size:12.5px;cursor:pointer}
 .cats input{accent-color:var(--accent)}

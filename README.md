@@ -136,6 +136,27 @@ unredacted. `run_js` results are redacted, but code can transform values.
 Chrome shows its "started debugging this browser" bar briefly. It cannot run on
 `chrome://` pages or the Web Store, or while DevTools is attached to the tab.
 
+### Skills in the browser
+
+You can keep your own skills in the sidebar (settings → Skills). These are
+how-tos such as "ask Copilot a question and read the reply". They're stored in
+`chrome.storage.local`, so they stay with this browser and also work with a paired
+`otr_` token, which has no file tools on the Hermes host.
+
+- Hermes only sees each skill's name and description. They're listed under the
+  client in the outrigger context block. When a task matches, Hermes loads the
+  full text with `skill_view` (no prompt).
+- Hermes can write skills as it learns: `skill_save` creates or replaces one and
+  `skill_delete` removes one. Both always show a card with the full text. They
+  have no per-site grant and no reviewer auto-approval, so a page can't plant a
+  skill without you approving it.
+- The format is the same as Hermes's `SKILL.md` (front matter `name` and
+  `description`, then markdown). The settings page can create, edit, import
+  and export skills.
+- Limits: 64 skills, names `a-z 0-9 -`, descriptions up to 200 characters,
+  bodies up to 50,000 characters. You need an outrigger plugin with skills
+  support (`hello.skills` / `skills.update`).
+
 ## Permissions
 
 It requests `<all_urls>`, `tabs`, `scripting`, `storage`, `debugger` (for `run_js` and `dev_watch`), `contextMenus`, `tabGroups` and `notifications`; `history` and `bookmarks` are optional and only requested when you turn them on. It can read any page you ask about, including logged-in pages. Turn off browser tools in settings to stop Hermes reading pages and calling tools in the browser (the sidebar then attaches the current page to your questions instead).

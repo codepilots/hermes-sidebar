@@ -88,6 +88,7 @@ async function loadRedaction() {
   outrigger.tools = BROWSER_TOOLS.filter(t => (t.name !== 'reveal' || redact) &&
     (!OPTIONAL_TOOL_PERMISSION[t.name] || granted[OPTIONAL_TOOL_PERMISSION[t.name]]));
   outrigger.redaction = { enabled: redact, categories: redact ? redactor.categories() : [] };
+  outrigger.skills = await skillStore.index();
 }
 
 async function syncOutrigger() {
@@ -104,6 +105,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   checkKey();
   if (changes.reviewerAuto) reviewerAuto = changes.reviewerAuto.newValue !== false;
   if (changes.endpoint || changes.key || changes.browserTools || changes.redact || changes.redactCats || changes.redactSkip || changes.personalToolsChanged) syncOutrigger();
+  if (changes.skills) skillStore.index().then(s => outrigger.setSkills(s));
   if (changes.platformChat) platformPref = changes.platformChat.newValue !== false;
 });
 syncOutrigger();
@@ -218,6 +220,7 @@ function callsContainer() {
 }
 
 function summarizeArgs(tool, args) {
+  if (args.name && tool.startsWith('skill_')) return args.name;
   if (args.fields) return `${args.fields.length} field${args.fields.length === 1 ? '' : 's'}`;
   if (args.ref) return args.ref;
   if (args.text && tool === 'wait_for') return `"${args.text}"`;
@@ -247,7 +250,7 @@ function confirmCard(m, targetText, origin) {
     const flagged = m.review?.verdict === 'deny';
     const card = document.createElement('div'); card.className = 'confirm' + (flagged ? ' flagged' : '');
     const head = document.createElement('div'); head.className = 'confirm-head';
-    head.textContent = `Hermes wants to ${m.tool === 'run_js' ? 'run code' : m.tool.replace('_', ' ')}`;
+    head.textContent = `Hermes wants to ${TOOL_VERB[m.tool] || m.tool.replace('_', ' ')}`;
     const where = document.createElement('div'); where.className = 'confirm-where'; where.textContent = targetText;
     const pre = document.createElement('pre'); pre.className = 'confirm-args';
     pre.textContent = m.cardText || (m.tool === 'run_js' ? m.args.code : JSON.stringify(m.args, null, 2));
@@ -315,6 +318,7 @@ async function targetOrigin(m) {
 }
 
 async function describeTarget(m) {
+  if (m.tool.startsWith('skill_')) return (await skillStore.get(m.args.name)) ? 'replacing a skill stored in this browser' : 'in this browser\'s skills';
   if (m.tool === 'open_url') return m.args.new_tab === false ? 'in the current tab' : 'in a new tab';
   try {
     const t = Number.isInteger(m.args.tab) ? await chrome.tabs.get(m.args.tab) : await tab();
@@ -324,6 +328,7 @@ async function describeTarget(m) {
 
 // Plain-language body for action cards: what each ref/selector points at.
 async function cardText(m) {
+  if (m.tool.startsWith('skill_')) return skillCardText(m);
   const a = m.args, tgt = x => ({ ref: x.ref, selector: x.selector });
   const quote = v => JSON.stringify(String(v).length > 200 ? String(v).slice(0, 200) + '…' : String(v));
   try {

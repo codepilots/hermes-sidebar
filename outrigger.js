@@ -44,6 +44,12 @@ class Outrigger {
     if (this.attached) this._send({ type: 'bind', session_id: sessionId });
   }
 
+  /** Skills stored in this browser: [{name, description}]; Hermes sees the index only. */
+  setSkills(skills) {
+    this.skills = skills;
+    if (this.attached) this._send({ type: 'skills.update', skills });
+  }
+
   /** One-line live context shown to the model (current tab). */
   setContext(summary) {
     this.summary = summary;
@@ -79,6 +85,7 @@ class Outrigger {
                 kind: 'chromium-extension', label: this.label, concurrency: 1 },
       session_id: this.cfg.sessionId, tools: this.tools,
       ...(this.redaction ? { redaction: this.redaction } : {}),
+      ...(this.skills ? { skills: this.skills } : {}),
     });
     ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch { return; } this._onMessage(m); };
     ws.onclose = ev => {

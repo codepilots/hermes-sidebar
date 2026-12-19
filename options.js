@@ -148,3 +148,59 @@ async function openLicence(title, file) {
 }
 $('licenceClose').onclick = () => $('licence').close();
 $('licence').addEventListener('click', ev => { if (ev.target === $('licence')) $('licence').close(); });
+
+/* ---------- skills (skills.js) ---------- */
+{
+  const list = $('skillList'), edit = $('skillEdit'), sst = $('skillSt');
+  const nm = $('skillName'), ds = $('skillDesc'), bd = $('skillBody');
+  const ssay = (t, cls = '') => { sst.textContent = t; sst.className = cls; };
+  const btn = (text, fn) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = text; b.onclick = fn; return b; };
+
+  function open(s) {
+    nm.value = s?.name || ''; ds.value = s?.description || ''; bd.value = s?.body || '';
+    edit.hidden = false; ssay(''); (s ? bd : nm).focus();
+  }
+
+  async function render() {
+    list.replaceChildren();
+    for (const s of await skillStore.list()) {
+      const row = document.createElement('div'); row.className = 'skill-item';
+      const what = document.createElement('div'); what.className = 'what';
+      const b = document.createElement('b'); b.textContent = s.name;
+      const small = document.createElement('small');
+      small.textContent = (s.description || 'No description') + ` · updated ${new Date(s.updated).toLocaleDateString()}`;
+      what.append(b, small);
+      const btns = document.createElement('div'); btns.className = 'btns';
+      btns.append(
+        btn('Edit', () => open(s)),
+        btn('Export', () => {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([skillStore.toMarkdown(s)], { type: 'text/markdown' }));
+          a.download = `${s.name}.SKILL.md`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        }),
+        btn('Delete', async () => { if (confirm(`Delete the skill "${s.name}"?`)) { await skillStore.remove(s.name); flash(); } }));
+      row.append(what, btns);
+      list.append(row);
+    }
+  }
+
+  $('skillNew').onclick = () => open(null);
+  $('skillCancel').onclick = () => { edit.hidden = true; };
+  $('skillSave').onclick = async () => {
+    try { await skillStore.save({ name: nm.value, description: ds.value, body: bd.value }); edit.hidden = true; flash(); }
+    catch (err) { ssay(err.message, 'bad'); }
+  };
+  $('skillImport').onclick = () => $('skillFile').click();
+  $('skillFile').onchange = async ev => {
+    const done = [], failed = [];
+    for (const f of ev.target.files) {
+      const parsed = skillStore.parseMarkdown(await f.text(), f.name.replace(/(\.SKILL)?\.md$/i, ''));
+      try { await skillStore.save(parsed); done.push(parsed.name); } catch (err) { failed.push(`${f.name}: ${err.message}`); }
+    }
+    ev.target.value = '';
+    if (failed.length) alert('Not imported:\n' + failed.join('\n'));
+    if (done.length) flash();
+  };
+  chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch.skills) render(); });
+  render();
+}

@@ -89,6 +89,8 @@ const BROWSER_TOOLS = [
 ];
 
 const BROWSER_TOOL_POLICY = Object.fromEntries(BROWSER_TOOLS.map(t => [t.name, t.policy]));
+// "Hermes wants to …" on approval cards, where the tool name doesn't read well.
+const TOOL_VERB = { run_js: 'run code' };
 
 // Approval classes for "confirm" tools. Grants and reviewer auto-approval work per class.
 const TOOL_CLASS = { click: 'act', fill: 'act', fill_form: 'act', open_url: 'navigate', run_js: 'code', fetch_as_user: 'navigate', reveal: 'reveal',

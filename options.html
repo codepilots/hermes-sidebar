@@ -19,6 +19,7 @@
       <a href="#connection" data-sec="connection"><svg viewBox="0 0 24 24"><path d="M9 7H6a5 5 0 0 0 0 10h3M15 7h3a5 5 0 0 1 0 10h-3M8 12h8"/></svg>Connection</a>
       <a href="#chat" data-sec="chat"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Chat</a>
       <a href="#tools" data-sec="tools"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5"/></svg>Browser tools</a>
+      <a href="#skills" data-sec="skills"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h4"/></svg>Skills</a>
       <a href="#privacy" data-sec="privacy"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Privacy</a>
       <a href="#about" data-sec="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>About</a>
     </nav>
@@ -81,6 +82,36 @@
       </div>
     </section>
 
+    <section id="skills" class="sec">
+      <h2>Skills</h2>
+      <p class="lead">Your own how-tos for Hermes, kept in this browser. Hermes sees each skill's name and description, loads the
+        full text when a task matches, and can save new ones as it learns (you approve every save). They work with a paired
+        token too. Same format as Hermes's <code>SKILL.md</code>, so you can import and export them.</p>
+      <div class="card">
+        <div id="skillList" class="skill-list"></div>
+        <div class="actions">
+          <button class="btn" id="skillNew">New skill</button>
+          <button class="btn" id="skillImport">Import SKILL.md…</button>
+          <input type="file" id="skillFile" accept=".md,text/markdown,text/plain" multiple hidden>
+        </div>
+      </div>
+      <div class="card skill-edit" id="skillEdit" hidden>
+        <div class="field"><label for="skillName">Name</label>
+          <div class="row"><input id="skillName" spellcheck="false" placeholder="copilot-chat"></div>
+          <small>a-z, 0-9 and -. Saving under another name keeps the old skill.</small></div>
+        <div class="field"><label for="skillDesc">Description</label>
+          <div class="row"><input id="skillDesc" maxlength="200" placeholder="Use when asking GitHub Copilot a question and reading its reply."></div>
+          <small>One line: when Hermes should use it.</small></div>
+        <div class="field"><label for="skillBody">Instructions</label>
+          <div class="row"><textarea id="skillBody" rows="16" spellcheck="false" placeholder="## Steps&#10;1. …"></textarea></div></div>
+        <div class="actions">
+          <button class="btn" id="skillSave">Save</button>
+          <button class="btn" id="skillCancel">Cancel</button>
+          <span id="skillSt"></span>
+        </div>
+      </div>
+    </section>
+
     <section id="privacy" class="sec">
       <h2>Privacy</h2>
       <p class="lead">Personal data is replaced with placeholders like <code>⟦EMAIL_1⟧</code> before anything leaves the browser.
@@ -130,6 +161,7 @@
 
 <script src="redactor.js"></script>
 <script src="credits.js"></script>
+<script src="skills.js"></script>
 <script src="options.js"></script>
 </body>
 </html>
