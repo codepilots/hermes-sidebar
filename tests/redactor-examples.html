@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- Run in a browser (Arcjet needs WebAssembly):
+     chromium --headless --allow-file-access-from-files --virtual-time-budget=8000 --dump-dom tests/redactor-examples.html | grep -o 'RESULT:[^<]*' -->
+<meta charset="utf-8">
+<script src="../vendor/arcjet-redact.js"></script>
+<script src="../vendor/compromise.js"></script>
+<script src="../redactor.js"></script>
+<pre id="out">running</pre>
+<script>
+(async () => {
+  const fails = [];
+  const keep = ['<input placeholder="you@example.com">', 'mail ann@mail.example.org', 'dev@foo.test', 'x@bar.invalid',
+    'Call 07700 900123', 'tel +44 20 7946 0018', '0113 496 0999', '(555) 555-0142 ext', 'host 2001:db8::1'];
+  for (const s of keep) { const o = await redactor.redact(s); if (o.text !== s) fails.push(`should keep: ${s} -> ${o.text}`); }
+  const hide = [['made.up.name@outlook.com', 'EMAIL'], ['someone@example.co.uk', 'EMAIL'], ['me@examples.com', 'EMAIL'],
+    ['ann@test.com', 'EMAIL'], ['Call 07712 345678', 'PHONE'], ['ring 020 7946 1234', 'PHONE'], ['(415) 555-0200', 'PHONE']];
+  for (const [s, t] of hide) { const o = await redactor.redact(s); if (!o.found.some(f => f.type === t)) fails.push(`should hide: ${s} -> ${o.text}`); }
+  // IPs are off by default: turn on and check both sides
+  redactor.configure({ enabled: true, cats: { ...Object.fromEntries(Object.keys(PII_CATEGORIES).map(k => [k, true])) }, skip: [] });
+  for (const s of ['server 192.0.2.44', 'net 203.0.113.9']) { const o = await redactor.redact(s); if (o.text !== s) fails.push(`should keep IP: ${s} -> ${o.text}`); }
+  { const o = await redactor.redact('server 81.2.69.160'); if (!o.found.some(f => f.type === 'IP')) fails.push(`should hide IP: ${o.text}`); }
+  document.getElementById('out').textContent = 'RESULT:' + (fails.length ? 'FAIL ' + fails.join(' | ') : 'ALL OK');
+})();
+</script>

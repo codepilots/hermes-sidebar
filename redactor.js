@@ -41,6 +41,37 @@ const ARCJET_TYPES = { 'email': ['email', 'EMAIL'], 'phone-number': ['phone', 'P
 
 const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/* Reserved example data (never anyone's): kept as written. This is not an exception to the
+   filter: these values are fake by definition, so a real address or number is never
+   affected. Emails: RFC 2606/6761 example domains and test TLDs. IPs: RFC 5737 / RFC 3849
+   documentation ranges. Phones: Ofcom's drama ranges (UK) and NANP 555-01xx (US/Canada). */
+const EXAMPLE_EMAIL_RE = /@(?:[a-z0-9-]+\.)*(?:example\.(?:com|net|org)|[a-z0-9-]+\.(?:example|test|invalid|localhost)|example|test|invalid|localhost)\.?$/i;
+const EXAMPLE_IPV4_RE = /^(?:192\.0\.2|198\.51\.100|203\.0\.113)\.\d{1,3}$/;
+const EXAMPLE_IPV6_RE = /^2001:0?db8:/i;
+const UK_DRAMA_RES = [
+  /^07700900\d{3}$/,                                   // mobile
+  /^01632960\d{3}$/,                                   // generic geographic
+  /^02079460\d{3}$/,                                   // London
+  /^01(?:1[3-8]|21|31|41|51|61)4960\d{3}$/,           // Leeds … Manchester
+  /^02896496\d{3}$/,                                   // Belfast
+  /^02920180\d{3}$/,                                   // Cardiff
+  /^08081570\d{3}$/, /^09098790\d{3}$/, /^03069990\d{3}$/,  // freephone, premium, UK-wide
+];
+
+function isReservedExample(type, value) {
+  const v = String(value || '').trim();
+  if (type === 'EMAIL') return EXAMPLE_EMAIL_RE.test(v.replace(/^mailto:/i, ''));
+  if (type === 'IP') return EXAMPLE_IPV4_RE.test(v) || EXAMPLE_IPV6_RE.test(v);
+  if (type === 'PHONE') {
+    let digits = v.replace(/\D/g, '');
+    if (/^\+?44/.test(v.replace(/[\s()-]/g, '')) && digits.startsWith('44')) digits = '0' + digits.slice(2).replace(/^0/, '');
+    if (UK_DRAMA_RES.some(re => re.test(digits))) return true;
+    if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
+    return digits.length === 10 && /^\d{3}55501\d{2}$/.test(digits);
+  }
+  return false;
+}
+
 function ibanValid(raw) {
   const s = raw.replace(/\s+/g, '').toUpperCase();
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s)) return false;
@@ -133,7 +164,10 @@ class Redactor {
     if (!this.activeFor(url)) return { text: text.replace(FIELD_MARK_RE, (_, t, v) => v), found: [] };
     const on = this.settings.cats;
     const found = new Map();
-    const swap = (prefix, value) => { const ph = this.placeholder(prefix, value); found.set(ph, { ph, type: prefix, value }); return ph; };
+    const swap = (prefix, value) => {
+      if (isReservedExample(prefix, value)) return value;  // fake by definition: leave as written
+      const ph = this.placeholder(prefix, value); found.set(ph, { ph, type: prefix, value }); return ph;
+    };
 
     // 1. Values page-agent marked by field semantics.
     text = text.replace(FIELD_MARK_RE, (_, t, v) => {

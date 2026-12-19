@@ -561,7 +561,9 @@ async function handleCall(m) {
     if (image) content.image = image;
     if (found.length) line.via(`🛡 ${found.length}`, 'Hidden from Hermes:\n' + redactedNote(found));
     line.done(true);
-    return { ok: true, content };
+    // Tell Hermes how many values became ⟦…⟧ placeholders, so it checks generated code or
+    // data before using it (the gateway adds a note; the values themselves never leave).
+    return found.length ? { ok: true, content, redacted: found.length } : { ok: true, content };
   } catch (e) {
     line.done(false, e.message);
     return { ok: false, error: (await redactor.redact(String(e.message), { url })).text };

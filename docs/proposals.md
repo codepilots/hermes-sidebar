@@ -1032,7 +1032,7 @@ Context: on 2026-12-19 the sidebar served as an inference route. A terminal sess
 borrowed it (shared clients), loaded the browser-held `copilot-chat` skill and had
 Copilot write a 39k-character demo site.
 
-Schedule: 27-34 implemented 2026-12-19; 35 proposed.
+Schedule: 27-35 implemented 2026-12-19.
 
 ## 27. Large results come back whole — implemented 2026-12-19
 
@@ -1119,15 +1119,32 @@ only a small tag.
 request, call count and time of the last call. Each has a revoke button, which clears
 that session from `borrowers` and its grants.
 
-## 35. Don't redact code that Hermes asked a model to write — proposed (2026-12-19)
+## 35. Privacy filter: no exceptions, fewer false alarms — implemented 2026-12-19
 
-**Problem.** When Copilot returned the revised site, the redactor replaced
-`placeholder="you@example.com"` in the HTML with `⟦EMAIL_1⟧`. Redaction is right for
-page content, but generated code and example data should come back as written. Here
-the placeholder was harmless, but it silently changed the artifact.
+**Problem.** When Copilot returned the revised site, the redactor replaced the form's
+`placeholder="you@example.com"` with `⟦EMAIL_1⟧`, silently changing the artifact.
 
-**Proposal.**
-- A skill tool can declare `redact: "off" | "prose"`. With `prose`, the redactor skips
-  `code_blocks` and other fields the tool marks as code.
-- The card at save time shows that setting.
-- A result with redactions keeps the "🛡 N" tag, so the change is visible.
+**Rejected: per-tool "don't redact code" switches.** That would make a hole controlled by
+whoever writes the tool, Hermes included through skill_save. A buggy or hostile tool
+could label page data as "code" and send it out. The filter stays strict for every
+real value.
+
+**Done instead.**
+1. **Reserved example data isn't personal data.** The filter never hides:
+   - example emails: `example.com/.net/.org` and their subdomains, plus the
+     `.example`, `.test`, `.invalid` and `.localhost` TLDs (RFC 2606 / 6761);
+   - documentation IPs: `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` and
+     `2001:db8::/32`;
+   - Ofcom's drama phone ranges: `07700 900xxx`, `01632 960xxx`, `020 7946 0xxx`,
+     city `496 0xxx` numbers and similar;
+   - NANP `555-01xx` numbers.
+
+   These are fake by definition. Look-alikes such as `example.co.uk`,
+   `examples.com`, `test.com`, `07712…` and `555-0200` are still hidden.
+   `tests/redactor-examples.html` checks both sides in a real browser, since Arcjet
+   needs WebAssembly.
+2. **Hermes is told when a result was redacted.** The sidebar sends `redacted: N` with
+   the result, and the gateway (feature `redaction_count`) adds a `redaction_note`.
+   The note tells Hermes to check kept code or data for `⟦` and swap in neutral
+   example values. It should ask the user, or use `reveal`, only when the real
+   value is needed.

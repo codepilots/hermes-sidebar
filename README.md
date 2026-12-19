@@ -127,6 +127,17 @@ placeholders such as `⟦EMAIL_1⟧`. Detection uses `@arcjet/redact` and
   file), it calls `reveal`; you tick which values to share on a card.
 - "🛡 N redacted" on your message and on tool lines lists what was hidden.
 - Per-category switches and a list of sites where nothing is redacted.
+- Reserved example data is never hidden, because it is fake by definition:
+  - `example.com`/`.org`/`.net` and their subdomains, plus the `.test`,
+    `.invalid`, `.example` and `.localhost` TLDs;
+  - documentation IP ranges;
+  - Ofcom drama numbers (e.g. 07700 900xxx);
+  - US 555-01xx numbers.
+
+  Generated code or sample data keeps addresses like `you@example.com`. There are
+  no per-tool or per-site exceptions beyond the list of sites you choose.
+- When a tool result had values hidden, Hermes is told how many, so it checks any
+  code or data it keeps for placeholders.
 
 Best effort, not a guarantee: unusual formats and names can slip through (name
 detection is English and heuristic), and Hermes's own server-side tools see pages
