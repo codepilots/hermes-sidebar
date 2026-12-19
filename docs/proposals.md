@@ -1032,7 +1032,7 @@ Context: on 2026-12-19 the sidebar served as an inference route. A terminal sess
 borrowed it (shared clients), loaded the browser-held `copilot-chat` skill and had
 Copilot write a 39k-character demo site.
 
-Schedule: 27-33 implemented 2026-12-19; 34 next.
+Schedule: 27-34 implemented 2026-12-19; 35 proposed.
 
 ## 27. Large results come back whole — implemented 2026-12-19
 
@@ -1110,7 +1110,7 @@ all done by hand, and the tokens travelled through chat.
 token, admin, sharing allowed, toolset). Pairing works by a one-time code or a QR
 code shown by `hermes outrigger pair --qr`, so no token is pasted into chat.
 
-## 34. A "borrowed by" strip in the panel — scheduled
+## 34. A "borrowed by" strip in the panel — implemented 2026-12-19
 
 **Problem.** After the one borrow card, borrowed activity mixes into the chat log with
 only a small tag.

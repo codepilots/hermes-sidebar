@@ -28,7 +28,8 @@ const usePlatform = () => platformPref && outrigger.attached && outrigger.platfo
 let grants = new Set();
 // Other Hermes sessions (terminal, desktop app, API) the user let borrow this browser
 // (shared clients: settings "Let my other Hermes sessions use this browser"). Per panel lifetime.
-const borrowers = new Set();
+// Proposal 34: session id -> {source, request, since, calls, last}; shown in the borrow strip.
+const borrowers = new Map();
 // The page last attached in this conversation ({url, textHash, sel}). Hermes keeps the
 // history, so an unchanged page is not sent again; a new tab, a changed page or a new
 // selection is.
@@ -134,7 +135,7 @@ async function syncOutrigger() {
   const { endpoint = DEFAULT_ENDPOINT, key = '', browserTools = true, platformChat = true, shareSessions = false } =
     await chrome.storage.local.get(['endpoint', 'key', 'browserTools', 'platformChat', 'shareSessions']);
   outrigger.share = shareSessions;
-  if (!shareSessions) borrowers.clear();
+  if (!shareSessions) { borrowers.clear(); renderBorrowers(); }
   platformPref = platformChat;
   usingToken = /^otr_/.test(key);
   if (!key || !browserTools) return outrigger.stop();
@@ -415,10 +416,47 @@ async function borrowCheck(m) {
   const sid = String(m.borrower.session_id || '');
   if (borrowers.has(sid)) return null;
   const verdict = await borrowCard(m);
-  if (verdict === 'allow') { borrowers.add(sid); return null; }
+  if (verdict === 'allow') {
+    borrowers.set(sid, { source: m.borrower.source || 'hermes', request: m.borrower.request || '', since: Date.now(), calls: 0, last: 0 });
+    renderBorrowers();
+    return null;
+  }
   return verdict === 'deny' ? 'The user declined to lend this browser to this session. Do not retry; continue without it.'
     : 'Not approved in time (the user may be away from the browser).';
 }
+
+// Proposal 34: who is borrowing this browser, with a revoke button each.
+function renderBorrowers() {
+  const strip = $('borrowStrip');
+  strip.replaceChildren();
+  if (!borrowers.size) { strip.hidden = true; return; }
+  const head = document.createElement('div'); head.className = 'b-head';
+  head.textContent = borrowers.size === 1 ? 'Borrowed by 1 session' : `Borrowed by ${borrowers.size} sessions`;
+  strip.append(head);
+  const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)}m ago` : `${Math.round(s / 3600)}h ago`; };
+  for (const [sid, b] of borrowers) {
+    const row = document.createElement('div'); row.className = 'borrow-row';
+    row.title = `Session ${sid}\nAllowed ${new Date(b.since).toLocaleTimeString()}\nAsked: ${b.request || '(no text)'}`;
+    const src = document.createElement('span'); src.className = 'b-src'; src.textContent = b.source;
+    const what = document.createElement('span'); what.className = 'b-what'; what.textContent = b.request || '(no request text)';
+    const meta = document.createElement('span'); meta.className = 'b-meta';
+    meta.textContent = `${b.calls} call${b.calls === 1 ? '' : 's'}${b.last ? ' · ' + ago(b.last) : ''}`;
+    const rv = document.createElement('button'); rv.textContent = 'Revoke';
+    rv.title = 'Stop this session using the browser and drop the approvals it earned';
+    rv.onclick = () => revokeBorrower(sid);
+    row.append(src, what, meta, rv);
+    strip.append(row);
+  }
+  strip.hidden = false;
+}
+
+function revokeBorrower(sid) {
+  borrowers.delete(sid);
+  const prefix = 'b:' + sid + '|';
+  for (const k of [...grants]) if (k.startsWith(prefix)) grants.delete(k);
+  renderBorrowers();
+}
+setInterval(() => { if (borrowers.size) renderBorrowers(); }, 30000);  // keep "Nm ago" fresh
 
 function borrowCard(m) {
   return new Promise(resolve => {
@@ -464,6 +502,8 @@ async function handleCall(m) {
   if (m.borrower) {
     const refused = await borrowCheck(m);
     if (refused) return { ok: false, error: refused };
+    const b = borrowers.get(String(m.borrower.session_id));
+    if (b) { b.calls++; b.last = Date.now(); if (m.borrower.request) b.request = m.borrower.request; renderBorrowers(); }
   }
   if (m.tool === 'reveal') return revealCall(m);
   const handler = BROWSER_HANDLERS[m.tool];

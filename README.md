@@ -186,6 +186,11 @@ the sidebar's tools and skills (for example, "ask Copilot …" from the terminal
   paired user's token can't share. You also need `share_with_sessions: true` in
   the outrigger plugin settings.
 - Borrowed calls show a "borrowed" tag on their activity line.
+- A strip under the header lists the sessions you have allowed. Each shows the
+  source, what it was asked, its call count and when it last called, and has a
+  Revoke button. Revoking stops that session using the browser (it would have to
+  ask again) and drops any approvals it earned. Turning sharing off clears the
+  list.
 
 ### Pinned code, gateway notes and pairing codes
 
