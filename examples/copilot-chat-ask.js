@@ -6,6 +6,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const started = Date.now();
 const timeout = Math.min(Math.max(args.timeout_s || 240, 10), 290) * 1000;
 const replies = () => [...document.querySelectorAll('[data-testid="markdown-reply"]')];
+const idOf = el => el.getAttribute('data-message-id') || '';
 const busy = () =>
   [...document.querySelectorAll('button')].some(b => /stop/i.test(b.getAttribute('aria-label') || '')) ||
   !!document.querySelector('[data-testid="loading-message"] [aria-busy="true"]');
@@ -16,7 +17,8 @@ if (args.new_chat) {
 }
 const box = document.querySelector('[role="textbox"]');
 if (!box) throw new Error('Copilot textbox not found: is this a Copilot chat page, and are you signed in?');
-const before = replies().length;
+// Long chats are virtualised (old replies leave the DOM), so detect the new reply by id, not count.
+const seen = new Set(replies().map(idOf));
 
 // Plain value setting doesn't register with Copilot's editor; execCommand insertText does.
 box.focus();
@@ -31,9 +33,9 @@ send.click();
 let last = null, same = 0, el = null;
 while (Date.now() - started < timeout) {
   await sleep(1500);
-  const all = replies();
-  if (all.length <= before) continue;
-  el = all[all.length - 1];
+  const fresh = replies().filter(r => !seen.has(idOf(r)));
+  if (!fresh.length) continue;
+  el = fresh[fresh.length - 1];
   const codes = [...el.querySelectorAll('span[id^="code-block-text-"]')].map(s => s.textContent);
   const snap = el.innerText + '\u0000' + codes.join('\u0000');
   if (snap === last && !busy()) { if (++same >= 1) break; } else same = 0;
@@ -44,7 +46,7 @@ const code_blocks = [...el.querySelectorAll('span[id^="code-block-text-"]')].map
 return {
   reply: el.innerText.trim(),
   code_blocks,
-  message_id: el.getAttribute('data-message-id') || '',
+  message_id: idOf(el),
   finished: same >= 1,
   waited_ms: Date.now() - started,
 };

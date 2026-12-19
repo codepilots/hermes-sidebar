@@ -1118,3 +1118,16 @@ only a small tag.
 **Proposal.** A strip listing the sessions currently allowed to borrow: source, first
 request, call count and time of the last call. Each has a revoke button, which clears
 that session from `borrowers` and its grants.
+
+## 35. Don't redact code that Hermes asked a model to write — proposed (2026-12-19)
+
+**Problem.** When Copilot returned the revised site, the redactor replaced
+`placeholder="you@example.com"` in the HTML with `⟦EMAIL_1⟧`. Redaction is right for
+page content, but generated code and example data should come back as written. Here
+the placeholder was harmless, but it silently changed the artifact.
+
+**Proposal.**
+- A skill tool can declare `redact: "off" | "prose"`. With `prose`, the redactor skips
+  `code_blocks` and other fields the tool marks as code.
+- The card at save time shows that setting.
+- A result with redactions keeps the "🛡 N" tag, so the change is visible.
