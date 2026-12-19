@@ -32,7 +32,7 @@ function checkSkillTools(name, tools, sites) {
     if (seen.has(tname)) throw new Error(`Duplicate tool ${tname}`);
     seen.add(tname);
     if ((name + '.' + tname).length > 64) throw new Error(`${name}.${tname} is longer than 64 characters`);
-    const code = String(t.code || '');
+    const code = String(t.code || '').replace(/\s+$/, '');  // trailing whitespace would not survive export
     if (!code.trim()) throw new Error(`Tool ${tname} has no code`);
     if (code.length > SKILL_LIMITS.code) throw new Error(`Tool ${tname}: code at most ${SKILL_LIMITS.code} characters`);
     const params = t.parameters == null ? { type: 'object', properties: {} } : t.parameters;
@@ -46,6 +46,8 @@ function checkSkillTools(name, tools, sites) {
   });
   return { tools: clean, sites };
 }
+
+const TOOLS_MARKER = '<!-- outrigger-tools: browser tools for this skill; keep this line and the blocks below -->';
 
 const hostMatches = (host, sites) => sites.some(s => host === s || host.endsWith('.' + s));
 
@@ -93,16 +95,30 @@ const skillStore = {
     return true;
   },
 
-  /** SKILL.md text (Hermes's format: YAML front matter, then the body). */
+  /** SKILL.md text (Hermes's format: YAML front matter, then the body). Tools follow the body
+      in a readable section: per tool a JSON block (name, description, parameters, timeout)
+      and a JS block with its code, so the file can be read, diffed and edited by hand. */
   toMarkdown(s) {
     const q = v => /^[\w .,()'/-]*$/.test(v) ? v : JSON.stringify(v);
-    // Tools travel as one JSON line in the front matter, so the file round-trips exactly.
-    const tools = s.tools?.length ? `\noutrigger: ${JSON.stringify({ sites: s.sites, tools: s.tools })}` : '';
-    return `---\nname: ${s.name}\ndescription: ${q(s.description || '')}${tools}\n---\n\n${s.body.replace(/^\n+/, '')}`;
+    const sites = s.tools?.length ? `\noutrigger_sites: ${JSON.stringify(s.sites)}` : '';
+    let md = `---\nname: ${s.name}\ndescription: ${q(s.description || '')}${sites}\n---\n\n${s.body.replace(/^\n+/, '').replace(/\s+$/, '')}\n`;
+    if (s.tools?.length) {
+      md += `\n${TOOLS_MARKER}\n## Browser tools\n\nThese run in the Hermes Sidebar, only in tabs on: ${s.sites.join(', ')}.\n`;
+      for (const t of s.tools) {
+        const { code, ...meta } = t;
+        const fence = code.includes('```') ? '~~~~' : '```';
+        md += `\n### ${s.name}.${t.name}\n\n${t.description || ''}\n\n\`\`\`json outrigger-tool\n${JSON.stringify(meta, null, 2)}\n\`\`\`\n\n${fence}js outrigger-tool-code\n${code.replace(/\s+$/, '')}\n${fence}\n`;
+      }
+    }
+    return md;
   },
 
-  /** Parse SKILL.md text into {name, description, body}; front matter is optional. */
+  /** Parse SKILL.md text into {name, description, body, tools?, sites?}; front matter is optional.
+      Reads the readable tools section, and the older one-line `outrigger: {...}` form. */
   parseMarkdown(text, fallbackName = '') {
+    let toolsPart = '';
+    const cut = text.indexOf(TOOLS_MARKER);
+    if (cut >= 0) { toolsPart = text.slice(cut); text = text.slice(0, cut).replace(/\s+$/, '') + '\n'; }
     const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
     const meta = {};
     if (m) {
@@ -117,8 +133,19 @@ const skillStore = {
     }
     const name = String(meta.name || fallbackName).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
     const o = meta.outrigger && typeof meta.outrigger === 'object' ? meta.outrigger : {};
-    return { name, description: meta.description || '', body: (m ? m[2] : text).replace(/^\n+/, ''),
-             ...(Array.isArray(o.tools) ? { tools: o.tools, sites: o.sites || [] } : {}) };
+    let tools = Array.isArray(o.tools) ? o.tools : null, sites = o.sites || [];
+    if (toolsPart) {
+      const re = /```json outrigger-tool\n([\s\S]*?)\n```\s*\n(```|~~~~)js outrigger-tool-code\n([\s\S]*?)\n\2/g;
+      tools = [];
+      for (const g of toolsPart.matchAll(re)) {
+        let t;
+        try { t = JSON.parse(g[1]); } catch { throw new Error('A tool block in the file is not valid JSON'); }
+        tools.push({ ...t, code: g[3] });
+      }
+      try { sites = JSON.parse(meta.outrigger_sites || '[]'); } catch { sites = []; }
+    }
+    return { name, description: meta.description || '', body: (m ? m[2] : text).replace(/^\n+/, '').replace(/\s+$/, ''),
+             ...(tools ? { tools, sites } : {}) };
   },
 };
 

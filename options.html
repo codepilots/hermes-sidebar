@@ -120,11 +120,13 @@
           <small>One line: when Hermes should use it.</small></div>
         <div class="field"><label for="skillBody">Instructions</label>
           <div class="row"><textarea id="skillBody" rows="16" spellcheck="false" placeholder="## Steps&#10;1. …"></textarea></div></div>
-        <div class="field" id="skillToolsField" hidden><label>Tools</label>
+        <div class="field" id="skillToolsField"><label>Browser tools</label>
+          <div class="row" id="skillSitesRow"><input id="skillSites" spellcheck="false" placeholder="Sites the tools may run on, e.g. copilot.com, copilot.microsoft.com"></div>
           <div id="skillTools" class="skill-tools"></div>
-          <small>These run without asking, only in tabs on the sites listed. You approved their code when the skill was
-            saved. They're kept when you edit the text above. To change their code, have Hermes save the skill again
-            (you'll see a new approval card), or import an edited SKILL.md.</small></div>
+          <button class="btn" id="skillAddTool" type="button">Add tool</button>
+          <small>Each tool is offered to Hermes as <code>skill-name.tool-name</code>. Its code is the body of an
+            <code>async (args) =&gt; { … }</code> function and runs in a tab on one of the sites, without asking. Only
+            save code you have read. Changes Hermes makes always come to you as an approval card.</small></div>
         <div class="actions">
           <button class="btn" id="skillSave">Save</button>
           <button class="btn" id="skillCancel">Cancel</button>

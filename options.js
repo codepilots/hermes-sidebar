@@ -198,23 +198,55 @@ $('licence').addEventListener('click', ev => { if (ev.target === $('licence')) $
     edit.hidden = false; ssay(''); (s ? bd : nm).focus();
   }
 
-  // Read-only view of a skill's tools: name, description, sites, parameters and code.
+  // Editable tools: one collapsible block per tool (name, timeout, description, parameters, code).
+  const field = (labelText, input) => {
+    const w = document.createElement('div'); w.className = 'tfield';
+    const l = document.createElement('label'); l.textContent = labelText;
+    const r = document.createElement('div'); r.className = 'row'; r.append(input);
+    w.append(l, r); return w;
+  };
+  function toolBlock(t, open = false) {
+    const d = document.createElement('details'); d.className = 'tool'; d.open = open;
+    const sum = document.createElement('summary');
+    const nameIn = document.createElement('input'); nameIn.className = 't-name'; nameIn.value = t.name || ''; nameIn.placeholder = 'ask';
+    const toIn = document.createElement('input'); toIn.className = 't-timeout'; toIn.type = 'number'; toIn.min = 5; toIn.max = 300; toIn.value = t.timeout_s || 120;
+    const descIn = document.createElement('input'); descIn.className = 't-desc'; descIn.value = t.description || ''; descIn.placeholder = 'What it does, in one line';
+    const paramsIn = document.createElement('textarea'); paramsIn.className = 't-params params'; paramsIn.spellcheck = false;
+    paramsIn.value = JSON.stringify(t.parameters || { type: 'object', properties: {} }, null, 2);
+    const codeIn = document.createElement('textarea'); codeIn.className = 't-code code'; codeIn.spellcheck = false;
+    codeIn.value = t.code || "// args holds the tool's arguments; return a JSON-able value.\nreturn document.title;";
+    codeIn.addEventListener('keydown', ev => {   // Tab inserts two spaces instead of leaving the box
+      if (ev.key !== 'Tab' || ev.shiftKey) return;
+      ev.preventDefault(); codeIn.setRangeText('  ', codeIn.selectionStart, codeIn.selectionEnd, 'end');
+    });
+    const label = () => { sum.textContent = `${nm.value.trim() || 'skill'}.${nameIn.value.trim() || '…'}`;
+      const sp = document.createElement('span'); sp.textContent = descIn.value; sum.append(sp); };
+    [nameIn, descIn].forEach(i => i.addEventListener('input', label)); label();
+    const grid = document.createElement('div'); grid.className = 'tgrid';
+    grid.append(field('Tool name (a-z, 0-9, _)', nameIn), field('Timeout (s)', toIn));
+    const foot = document.createElement('div'); foot.className = 'tfoot';
+    foot.append(btn('Remove tool', () => { if (confirm('Remove this tool?')) d.remove(); }));
+    d.append(sum, grid, field('Description', descIn), field('Parameters (JSON Schema)', paramsIn), field('Code', codeIn), foot);
+    return d;
+  }
   function showTools(s) {
     const box = $('skillTools'); box.replaceChildren();
-    $('skillToolsField').hidden = !s?.tools?.length;
-    for (const t of s?.tools || []) {
-      const d = document.createElement('details');
-      const sum = document.createElement('summary');
-      sum.textContent = `${s.name}.${t.name}`;
-      const sp = document.createElement('span'); sp.textContent = t.description || ''; sum.append(sp);
-      const meta = document.createElement('div'); meta.className = 't-meta';
-      const params = Object.keys(t.parameters?.properties || {});
-      meta.textContent = `Runs on ${s.sites.join(', ')} · timeout ${t.timeout_s || 120}s · args: ${params.join(', ') || 'none'}`;
-      const pre = document.createElement('pre'); pre.textContent = t.code;
-      d.append(sum, meta, pre);
-      box.append(d);
-    }
+    $('skillSites').value = (s?.sites || []).join(', ');
+    for (const t of s?.tools || []) box.append(toolBlock(t));
   }
+  // Read the tool blocks back; throws with a readable message on bad JSON.
+  function collectTools() {
+    return [...$('skillTools').querySelectorAll('details.tool')].map(d => {
+      const name = d.querySelector('.t-name').value.trim();
+      let parameters;
+      try { parameters = JSON.parse(d.querySelector('.t-params').value || '{}'); }
+      catch (err) { d.open = true; throw new Error(`Tool ${name || '(unnamed)'}: parameters are not valid JSON (${err.message})`); }
+      return { name, description: d.querySelector('.t-desc').value.trim(), parameters,
+               timeout_s: parseInt(d.querySelector('.t-timeout').value, 10) || 120, code: d.querySelector('.t-code').value };
+    });
+  }
+  $('skillAddTool').onclick = () => $('skillTools').append(toolBlock({}, true));
+  nm.addEventListener('input', () => $('skillTools').querySelectorAll('details.tool .t-name').forEach(i => i.dispatchEvent(new Event('input'))));
 
   async function render() {
     list.replaceChildren();
@@ -254,7 +286,9 @@ $('licence').addEventListener('click', ev => { if (ev.target === $('licence')) $
   $('skillCancel').onclick = () => { edit.hidden = true; };
   $('skillSave').onclick = async () => {
     try {
-      await skillStore.save({ name: nm.value, description: ds.value, body: bd.value, tools: editing?.tools, sites: editing?.sites });
+      const tools = collectTools();
+      const sites = $('skillSites').value.split(/[\s,]+/).map(x => x.trim()).filter(Boolean);
+      await skillStore.save({ name: nm.value, description: ds.value, body: bd.value, tools, sites });
       edit.hidden = true; flash();
     }
     catch (err) { ssay(err.message, 'bad'); }

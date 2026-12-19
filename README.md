@@ -166,8 +166,17 @@ how-tos such as "ask Copilot a question and read the reply". They're stored in
   else). You approve the code once, on the save card, which shows it in full.
   After that the tool runs without prompts, except when it would send a
   redacted value to the site. `examples/copilot-chat-ask.js` is a worked
-  example. In SKILL.md files the tools travel as one JSON line in the front
-  matter (`outrigger: {...}`).
+  example.
+- **Editing tools.** In settings → Skills → Edit you can edit the sites and each
+  tool's name, timeout, description, parameters (JSON Schema) and code. You can
+  also add and remove tools. Saving there is your own approval. Changes Hermes
+  makes still come to you as an approval card.
+- **Export bundles the tools.** The `.SKILL.md` file has the instructions, then a
+  "Browser tools" section after an `<!-- outrigger-tools … -->` marker. For each
+  tool there is a `json outrigger-tool` block (name, description, parameters,
+  timeout) and a `js outrigger-tool-code` block with the code, so you can read,
+  diff and edit it by hand. Import reads it back, as well as the older one-line
+  `outrigger: {...}` front-matter form.
 - Limits: 64 skills, names `a-z 0-9 -`, descriptions up to 200 characters,
   bodies up to 50,000 characters, 8 tools per skill and 40 in total. You need an outrigger plugin with skills
   support (`hello.skills` / `skills.update`).

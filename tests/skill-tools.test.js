@@ -28,6 +28,16 @@ o.BROWSER_HANDLERS.run_js = async ({ code, tab }) => { ran.push({ tab }); return
   // round trip through SKILL.md keeps tools
   const md = o.skillStore.toMarkdown(s); const back = o.skillStore.parseMarkdown(md);
   assert.deepEqual(back.tools, s.tools); assert.deepEqual(back.sites, s.sites);
+  assert.ok(md.includes('```js outrigger-tool-code\nreturn "echo:" + args.prompt;\n```'), 'code is readable in the export');
+  assert.ok(md.includes('### copilot-chat.ask'));
+  assert.equal(back.body.trim(), 'steps');
+  // code containing a ``` fence still round-trips
+  const fenced = { ...s, tools: [{ ...s.tools[0], code: 'const md = "```js\\nx\\n```";\nreturn md;' }] };
+  assert.equal(o.skillStore.parseMarkdown(o.skillStore.toMarkdown(fenced)).tools[0].code, fenced.tools[0].code);
+  // older one-line form still imports
+  const legacy = `---\nname: old\ndescription: d\noutrigger: ${JSON.stringify({ sites: ['copilot.com'], tools: [ask] })}\n---\n\nbody`;
+  const lg = o.skillStore.parseMarkdown(legacy);
+  assert.equal(lg.tools[0].code, ask.code); assert.deepEqual(lg.sites, ['copilot.com']);
   // card shows code
   assert.ok(o.skillCardText({ tool: 'skill_save', args: { name: 'copilot-chat', description: 'd', body: 'b', sites: ['copilot.com'], tools: [ask] } }).includes('return "echo:"'));
   // saving without tools drops them; edit-preserve is the caller's job
