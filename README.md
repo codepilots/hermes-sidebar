@@ -157,6 +157,21 @@ how-tos such as "ask Copilot a question and read the reply". They're stored in
   bodies up to 50,000 characters. You need an outrigger plugin with skills
   support (`hello.skills` / `skills.update`).
 
+### Sharing with your other Hermes sessions
+
+Settings → Browser tools → "Let my other Hermes sessions use this browser". With
+this on, your terminal, desktop app or API sessions on the same gateway can borrow
+the sidebar's tools and skills (for example, "ask Copilot …" from the terminal).
+
+- The first call from each session shows a card here: "Another Hermes session
+  wants to use this browser". It includes what was asked. If the panel isn't
+  focused, you also get a notification. After that the usual approvals apply.
+  Grants made for one session stay with it.
+- You need the API key or an admin token (`hermes outrigger pair --admin`). A
+  paired user's token can't share. You also need `share_with_sessions: true` in
+  the outrigger plugin settings.
+- Borrowed calls show a "borrowed" tag on their activity line.
+
 ## Permissions
 
 It requests `<all_urls>`, `tabs`, `scripting`, `storage`, `debugger` (for `run_js` and `dev_watch`), `contextMenus`, `tabGroups` and `notifications`; `history` and `bookmarks` are optional and only requested when you turn them on. It can read any page you ask about, including logged-in pages. Turn off browser tools in settings to stop Hermes reading pages and calling tools in the browser (the sidebar then attaches the current page to your questions instead).

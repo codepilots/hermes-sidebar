@@ -76,6 +76,11 @@
           <b>Skip the prompt when Hermes's reviewer approves</b>
           <small>For clicking, filling and opening pages only. Running code always asks unless you allow it for a site in the
             conversation, and reviewer denials always come to you.</small></span></label>
+        <label class="opt"><input type="checkbox" id="shareSessions"><span>
+          <b>Let my other Hermes sessions use this browser</b>
+          <small>Your terminal, desktop app or API sessions can borrow these tools and skills. Each session asks here once
+            first, then the usual approvals apply. Needs the API key or an admin token (not a paired user's token), and
+            <code>share_with_sessions: true</code> in the outrigger plugin settings.</small></span></label>
         <label class="opt"><input type="checkbox" id="personalTools"><span>
           <b>Let Hermes search my history and bookmarks</b>
           <small>Asks Chrome for the history and bookmarks permissions. Every search still shows you a card first.</small></span></label>

@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const e = $('endpoint'), k = $('key'), st = $('st'), bt = $('browserTools'), ra = $('reviewerAuto'), pc = $('platformChat'),
-  nd = $('notifyDone'), pt = $('personalTools'), rd = $('redact'), cats = $('redactCats'), skip = $('redactSkip');
+  nd = $('notifyDone'), ss = $('shareSessions'), pt = $('personalTools'), rd = $('redact'), cats = $('redactCats'), skip = $('redactSkip');
 const say = (t, cls = '') => { st.textContent = t; st.className = cls; };
 
 /* ---------- sections ---------- */
@@ -26,9 +26,9 @@ for (const [id, c] of Object.entries(PII_CATEGORIES)) {
 }
 const syncCats = () => $('redactSub').classList.toggle('off', !rd.checked);
 
-chrome.storage.local.get(['endpoint', 'key', 'browserTools', 'reviewerAuto', 'redact', 'redactCats', 'redactSkip', 'platformChat', 'notifyDone']).then(v => {
+chrome.storage.local.get(['endpoint', 'key', 'browserTools', 'reviewerAuto', 'redact', 'redactCats', 'redactSkip', 'platformChat', 'notifyDone', 'shareSessions']).then(v => {
   e.value = v.endpoint || 'http://127.0.0.1:8642'; k.value = v.key || '';
-  pc.checked = v.platformChat !== false; nd.checked = v.notifyDone !== false;
+  pc.checked = v.platformChat !== false; nd.checked = v.notifyDone !== false; ss.checked = v.shareSessions === true;
   bt.checked = v.browserTools !== false; ra.checked = v.reviewerAuto !== false;
   rd.checked = v.redact !== false;
   cats.querySelectorAll('input').forEach(cb => { if (v.redactCats && cb.dataset.cat in v.redactCats) cb.checked = !!v.redactCats[cb.dataset.cat]; });
@@ -45,7 +45,7 @@ function flash() {
 async function save() {
   await chrome.storage.local.set({
     endpoint: e.value.trim().replace(/\/$/, '') || 'http://127.0.0.1:8642', key: k.value.trim(),
-    browserTools: bt.checked, reviewerAuto: ra.checked, platformChat: pc.checked, notifyDone: nd.checked,
+    browserTools: bt.checked, reviewerAuto: ra.checked, platformChat: pc.checked, notifyDone: nd.checked, shareSessions: ss.checked,
     redact: rd.checked,
     redactCats: Object.fromEntries([...cats.querySelectorAll('input')].map(cb => [cb.dataset.cat, cb.checked])),
     redactSkip: skip.value.split(/\s+/).map(h => h.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '').toLowerCase()).filter(Boolean),
@@ -53,7 +53,7 @@ async function save() {
   flash();
 }
 // Checkboxes save at once; text fields when you leave them (or press Enter in a one-line field).
-[bt, ra, pc, nd, rd].forEach(i => i.addEventListener('change', save));
+[bt, ra, pc, nd, ss, rd].forEach(i => i.addEventListener('change', save));
 cats.addEventListener('change', save);
 rd.addEventListener('change', syncCats);
 [e, k, skip].forEach(i => i.addEventListener('change', save));

@@ -26,6 +26,9 @@ let pendingPage = new Map();  // client_msg_id -> page state to commit once acce
 const usePlatform = () => platformPref && outrigger.attached && outrigger.platformAvailable;
 // "Allow <class> on <site>" grants for this conversation: "class|origin".
 let grants = new Set();
+// Other Hermes sessions (terminal, desktop app, API) the user let borrow this browser
+// (shared clients: settings "Let my other Hermes sessions use this browser"). Per panel lifetime.
+const borrowers = new Set();
 // The page last attached in this conversation ({url, textHash, sel}). Hermes keeps the
 // history, so an unchanged page is not sent again; a new tab, a changed page or a new
 // selection is.
@@ -93,8 +96,10 @@ async function loadRedaction() {
 
 async function syncOutrigger() {
   await loadRedaction();
-  const { endpoint = DEFAULT_ENDPOINT, key = '', browserTools = true, platformChat = true } =
-    await chrome.storage.local.get(['endpoint', 'key', 'browserTools', 'platformChat']);
+  const { endpoint = DEFAULT_ENDPOINT, key = '', browserTools = true, platformChat = true, shareSessions = false } =
+    await chrome.storage.local.get(['endpoint', 'key', 'browserTools', 'platformChat', 'shareSessions']);
+  outrigger.share = shareSessions;
+  if (!shareSessions) borrowers.clear();
   platformPref = platformChat;
   usingToken = /^otr_/.test(key);
   if (!key || !browserTools) return outrigger.stop();
@@ -104,7 +109,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   checkKey();
   if (changes.reviewerAuto) reviewerAuto = changes.reviewerAuto.newValue !== false;
-  if (changes.endpoint || changes.key || changes.browserTools || changes.redact || changes.redactCats || changes.redactSkip || changes.personalToolsChanged) syncOutrigger();
+  if (changes.endpoint || changes.key || changes.browserTools || changes.redact || changes.redactCats || changes.redactSkip || changes.personalToolsChanged || changes.shareSessions) syncOutrigger();
   if (changes.skills) skillStore.index().then(s => outrigger.setSkills(s));
   if (changes.platformChat) platformPref = changes.platformChat.newValue !== false;
 });
@@ -350,7 +355,63 @@ async function cardText(m) {
 // call that uses redacted values always asks (no reviewer approval, no grant).
 const DISCLOSING_TOOLS = new Set(['fill', 'fill_form', 'open_url', 'fetch_as_user']);
 
+// A call from another Hermes session (m.borrower, set by the gateway for shared clients):
+// the user allows each borrowing session once; after that the usual per-tool policies apply.
+async function borrowCheck(m) {
+  if (!outrigger.share) return 'This browser is not shared with other Hermes sessions (sidebar settings).';
+  const sid = String(m.borrower.session_id || '');
+  if (borrowers.has(sid)) return null;
+  const verdict = await borrowCard(m);
+  if (verdict === 'allow') { borrowers.add(sid); return null; }
+  return verdict === 'deny' ? 'The user declined to lend this browser to this session. Do not retry; continue without it.'
+    : 'Not approved in time (the user may be away from the browser).';
+}
+
+function borrowCard(m) {
+  return new Promise(resolve => {
+    const b = m.borrower;
+    const card = document.createElement('div'); card.className = 'confirm';
+    const head = document.createElement('div'); head.className = 'confirm-head';
+    head.textContent = `Another Hermes session (${b.source || 'hermes'}) wants to use this browser`;
+    const where = document.createElement('div'); where.className = 'confirm-where';
+    where.textContent = `first call: ${m.tool} · session ${String(b.session_id).slice(0, 40)}`;
+    const pre = document.createElement('pre'); pre.className = 'confirm-args';
+    pre.textContent = b.request ? 'Asked: ' + b.request : '(no request text)';
+    const row = document.createElement('div'); row.className = 'confirm-row';
+    const allow = document.createElement('button'); allow.className = 'btn-allow'; allow.textContent = 'Allow this session';
+    const deny = document.createElement('button'); deny.className = 'btn-deny'; deny.textContent = 'Deny';
+    const note = document.createElement('span'); note.className = 'confirm-note';
+    row.append(allow, deny, note);
+    card.append(head, where, pre, row);
+    callsContainer().appendChild(card); toBottom(true);
+    if (document.hidden || !document.hasFocus()) {
+      try {
+        chrome.notifications.create('hermes-borrow-' + m.call_id, { type: 'basic', iconUrl: 'icons/icon-128.png',
+          title: 'Hermes wants to use this browser', message: `From ${b.source || 'another session'}: ${(b.request || m.tool).slice(0, 120)}`,
+          requireInteraction: true });
+      } catch {}
+    }
+    let settled = false;
+    const finish = (verdict, text) => {
+      if (settled) return; settled = true;
+      clearTimeout(timer); pendingCards.delete(m.call_id);
+      try { chrome.notifications.clear('hermes-borrow-' + m.call_id); } catch {}
+      allow.disabled = deny.disabled = true;
+      card.classList.add('done', verdict); note.textContent = text;
+      resolve(verdict);
+    };
+    allow.onclick = () => finish('allow', 'Allowed for this session');
+    deny.onclick = () => finish('deny', 'Denied');
+    const timer = setTimeout(() => finish('cancelled', 'Timed out'), Math.max(1000, m.deadline_ms - 1000));
+    pendingCards.set(m.call_id, { cancel: reason => finish('cancelled', reason === 'turn_interrupted' ? 'Turn stopped' : 'Cancelled') });
+  });
+}
+
 async function handleCall(m) {
+  if (m.borrower) {
+    const refused = await borrowCheck(m);
+    if (refused) return { ok: false, error: refused };
+  }
   if (m.tool === 'reveal') return revealCall(m);
   const handler = BROWSER_HANDLERS[m.tool];
   if (!handler) return { ok: false, error: `Unknown tool ${m.tool}` };
@@ -366,7 +427,8 @@ async function handleCall(m) {
   let via = null;
   if (BROWSER_TOOL_POLICY[m.tool] !== 'auto' || disclosing) {
     const cls = TOOL_CLASS[m.tool], origin = await targetOrigin(m);
-    const key = cls + '|' + origin;
+    // Grants belong to the conversation that earned them: a borrowing session has its own.
+    const key = (m.borrower ? 'b:' + m.borrower.session_id + '|' : '') + cls + '|' + origin;
     const flagged = m.review?.verdict === 'deny';  // always put to the user
     m.piiUsed = disclosing ? piiUsed : [];
     if (disclosing) {
@@ -387,6 +449,7 @@ async function handleCall(m) {
   }
   const line = activityLine(m.tool, shownArgs);
   if (via) line.via(...via);
+  if (m.borrower) line.via('borrowed', `Called by another Hermes session (${m.borrower.source || 'hermes'})`);
   // Results are redacted before they leave the browser (per the target site's setting).
   let url = '';
   try { url = m.tool === 'open_url' ? m.args.url : (await targetTab(m.args.tab)).url; } catch {}

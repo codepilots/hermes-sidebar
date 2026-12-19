@@ -86,6 +86,7 @@ class Outrigger {
       session_id: this.cfg.sessionId, tools: this.tools,
       ...(this.redaction ? { redaction: this.redaction } : {}),
       ...(this.skills ? { skills: this.skills } : {}),
+      ...(this.share ? { share: true } : {}),
     });
     ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch { return; } this._onMessage(m); };
     ws.onclose = ev => {
