@@ -82,12 +82,13 @@ function testWS(base, key) {
     try { ws = new WebSocket(base.replace(/^http/, 'ws') + '/v1/outrigger/ws', ['hermes-outrigger.v1', 'bearer.' + key]); }
     catch { return resolve({ ok: false, msg: "That address doesn't look right" }); }
     const t = setTimeout(() => { ws.close(); resolve({ ok: false, msg: 'No answer from the gateway' }); }, 6000);
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', protocol: 2, client: { name: 'hermes-sidebar-test' }, tools: [], capabilities: ['chat'] }));
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', protocol: 2, client: { name: 'hermes-sidebar-test' }, tools: [], capabilities: ['chat'],
+      ...(ss.checked ? { share: true } : {}) }));
     ws.onmessage = ev => {
       clearTimeout(t); ws.close();
       try { const m = JSON.parse(ev.data);
         if (m.type !== 'welcome') return resolve({ ok: false, msg: m.message || 'Refused' });
-        resolve({ ok: true, platform: !!m.platform?.available });
+        resolve({ ok: true, platform: !!m.platform?.available, principal: m.principal, features: m.features, warnings: m.warnings || [] });
       } catch { resolve({ ok: false, msg: 'Unexpected reply' }); }
     };
     ws.onclose = ev => {
@@ -110,6 +111,39 @@ $('test').onclick = async () => {
   const r = await testWS(base, key);
   if (!r.ok) return say(r.msg, 'bad');
   say((/^otr_/.test(key) ? 'Connected with token ✓' : 'Connected ✓') + (r.platform ? '' : ' (Outrigger platform off: chat uses Chat Completions)'), 'ok');
+  showCred(r);
+};
+
+// Proposal 33: what this credential can do (from the gateway's welcome).
+function showCred(r) {
+  const box = $('cred'); box.replaceChildren();
+  const row = (k, v) => { const a = document.createElement('div'), b = document.createElement('div'); a.textContent = k; b.textContent = v; box.append(a, b); };
+  const p = r.principal;
+  if (!p) { row('Gateway', 'older than this sidebar: restart it to see what this key can do'); box.hidden = false; return; }
+  row('Signed in as', p.kind === 'owner' ? 'you (API key)' : `token ${p.token_id} · user ${p.user_id}${p.label ? ' · ' + p.label : ''}`);
+  row('Admin', p.admin ? 'yes: all slash commands and the full toolset' : 'no: limited slash commands');
+  row('Tools in chat', p.toolsets === 'full' ? 'full Hermes toolset' : p.toolsets);
+  row('Can share with your other sessions', p.can_share ? 'yes' : 'no (needs the API key or an admin token)');
+  for (const w of r.warnings || []) { const d = document.createElement('div'); d.className = 'warn'; d.textContent = '⚠ ' + w; box.append(d); }
+  box.hidden = false;
+}
+
+// Proposal 33: redeem a one-time pairing code for a token; the token goes straight into settings.
+$('pairBtn').onclick = async () => {
+  const code = $('pairCode').value.trim(), base = e.value.trim().replace(/\/$/, '') || 'http://127.0.0.1:8642';
+  if (!/^[A-Za-z0-9]{4}[- ]?[A-Za-z0-9]{4}$/.test(code)) return say('Enter the 8-character code, e.g. ABCD-EFGH', 'bad');
+  say('Pairing…');
+  let r, body = {};
+  try {
+    r = await fetch(base + '/v1/outrigger/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+    body = await r.json().catch(() => ({}));
+  } catch { return say('Gateway unreachable (or too old for pairing codes: restart it)', 'bad'); }
+  if (r.status === 404) return say('This gateway has no pairing endpoint yet: restart it after updating the plugin', 'bad');
+  if (!r.ok || !body.token) return say(body.message || body.error || `Refused (${r.status})`, 'bad');
+  k.value = body.token; $('pairCode').value = '';
+  await save();
+  say(`Paired ✓ token ${body.token_id} for ${body.user_id}${body.admin ? ' (admin)' : ''}`, 'ok');
+  showCred(await testWS(base, body.token));
 };
 
 /* ---------- about ---------- */

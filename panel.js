@@ -64,7 +64,11 @@ const outrigger = new Outrigger({
   onCancel: (id, reason) => pendingCards.get(id)?.cancel(reason),
   onChat: m => onChatFrame(m),
   onDoc: m => NB.onFrame(m),
-  onWelcome: w => { if (w.platform?.available) { outrigger.chatAttach(chatId); outrigger.requestCommands(); } NB.reattach(); },
+  onWelcome: w => {
+    if (w.platform?.available) { outrigger.chatAttach(chatId); outrigger.requestCommands(); }
+    NB.reattach();
+    showGatewayNotes(w);
+  },
   onStatus: (state, detail) => {
     const [cls, text] = TOOL_LABEL[state] || TOOL_LABEL.off;
     // Shown in the header only when it needs attention (connecting / offline); "on" and
@@ -78,6 +82,20 @@ const outrigger = new Outrigger({
     if ($('status').classList.contains('idle')) setStatus('', $('statusText').textContent);
   },
 });
+
+// Proposals 31-32: gateway warnings and missing features, shown on the tools status
+// instead of failing later (e.g. "restart the gateway for skills").
+function showGatewayNotes(w) {
+  const notes = [...(w.warnings || [])];
+  const missing = outrigger.missing();
+  if (missing.length) notes.push(`The gateway needs a restart (or plugin update) for: ${missing.join(', ')}.`);
+  const el = $('toolsState');
+  if (!notes.length) { el.dataset.notes = ''; return; }
+  el.dataset.notes = notes.join('\n');
+  el.className = 'tools-state wait';
+  el.textContent = '⚠ Gateway';
+  el.title = 'Browser tools on, with notes:\n' + notes.join('\n');
+}
 
 // Personal-data redaction settings (redactor.js). Tell Hermes it is on via hello, and
 // only offer `reveal` when there is something to reveal.
@@ -302,6 +320,13 @@ function confirmCard(m, targetText, origin) {
       grant.title = 'For the rest of this conversation. Starting a new conversation clears it.';
       buttons.push(grant);
     }
+    let pin = null;
+    if (m.snipKey && !flagged) {
+      pin = document.createElement('button'); pin.className = 'btn-grant';
+      pin.textContent = `Allow this exact code${m.args.label ? ` (${m.args.label})` : ''}`;
+      pin.title = `Runs again without asking only if the code is identical, on ${hostOf(origin)}, in this conversation.`;
+      buttons.push(pin);
+    }
     const deny = document.createElement('button'); deny.className = 'btn-deny'; deny.textContent = 'Deny';
     buttons.push(deny);
     const note = document.createElement('span'); note.className = 'confirm-note';
@@ -321,10 +346,21 @@ function confirmCard(m, targetText, origin) {
     };
     allow.onclick = () => finish('allow', 'Allowed');
     if (grant) grant.onclick = () => finish('grant', `Allowed ${CLASS_LABEL[cls]} on ${hostOf(origin)}`);
+    if (pin) pin.onclick = () => finish('pin', 'Allowed this exact code for the conversation');
     deny.onclick = () => finish('deny', 'Denied');
     const timer = setTimeout(() => finish('cancelled', 'Timed out'), Math.max(1000, m.deadline_ms - 1000));
     pendingCards.set(m.call_id, { cancel: reason => finish('cancelled', reason === 'turn_interrupted' ? 'Turn stopped' : 'Cancelled') });
   });
+}
+
+// Proposal 30: grant key for one exact snippet (code tools only) on one origin.
+const CODE_TOOLS = { run_js: 'code', wait_until: 'js' };
+async function snippetKey(m, scope, origin) {
+  const field = CODE_TOOLS[m.tool];
+  if (!field || typeof m.args[field] !== 'string') return null;
+  const data = new TextEncoder().encode(m.tool + '\u0000' + m.args[field]);
+  const hex = [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map(b => b.toString(16).padStart(2, '0')).join('');
+  return `${scope}snip|${hex.slice(0, 32)}|${origin}`;
 }
 
 const hostOf = origin => { try { return new URL(origin).host; } catch { return origin; } };
@@ -445,7 +481,10 @@ async function handleCall(m) {
   if (BROWSER_TOOL_POLICY[m.tool] !== 'auto' || disclosing) {
     const cls = TOOL_CLASS[m.tool], origin = await targetOrigin(m);
     // Grants belong to the conversation that earned them: a borrowing session has its own.
-    const key = (m.borrower ? 'b:' + m.borrower.session_id + '|' : '') + cls + '|' + origin;
+    const scope = m.borrower ? 'b:' + m.borrower.session_id + '|' : '';
+    const key = scope + cls + '|' + origin;
+    // Proposal 30: a code tool's exact code can be pinned for this site and conversation.
+    m.snipKey = origin ? await snippetKey(m, scope, origin) : null;
     const flagged = m.review?.verdict === 'deny';  // always put to the user
     m.piiUsed = disclosing ? piiUsed : [];
     if (disclosing) {
@@ -453,6 +492,8 @@ async function handleCall(m) {
       const verdict = await confirmCard(m, await describeTarget(m), '');
       if (verdict !== 'allow') return { ok: false, error: verdict === 'deny' ? 'The user denied this action.' : 'Not approved in time.' };
       piiUsed.forEach(ph => redactor.shared.add(ph));
+    } else if (!flagged && m.snipKey && grants.has(m.snipKey)) {
+      via = ['pinned', `You allowed this exact code${m.args.label ? ` (${m.args.label})` : ''} on ${hostOf(origin)} for this conversation`];
     } else if (!flagged && cls && origin && grants.has(key)) {
       via = ['granted', `You allowed ${CLASS_LABEL[cls]} on ${hostOf(origin)} for this conversation`];
     } else if (reviewerAuto && m.review?.verdict === 'approve' && REVIEWER_CLASSES.has(cls)) {
@@ -461,6 +502,7 @@ async function handleCall(m) {
       m.cardText = await cardText(m);
       const verdict = await confirmCard(m, await describeTarget(m), origin);
       if (verdict === 'grant') grants.add(key);
+      else if (verdict === 'pin') grants.add(m.snipKey);
       else if (verdict !== 'allow') return { ok: false, error: verdict === 'deny' ? 'The user denied this action.' : 'Not approved in time.' };
     }
   }

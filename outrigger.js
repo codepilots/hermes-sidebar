@@ -47,13 +47,19 @@ class Outrigger {
   /** Replace the offered tool list (e.g. a skill gained tools). */
   setTools(tools) {
     this.tools = tools;
-    if (this.attached) this._send({ type: 'tools.update', tools });
+    if (this.attached) this._send({ type: 'tools.update', tools });  // in every protocol version
   }
+
+  /** Does the attached gateway support a feature? Legacy gateways (no list) support none of the new ones. */
+  has(feature) { return !!this.features && this.features.has(feature); }
+
+  /** Features this sidebar uses that the attached gateway lacks (it needs a restart or update). */
+  missing() { return ['skills', 'share', 'full_results'].filter(f => !this.has(f)); }
 
   /** Skills stored in this browser: [{name, description}]; Hermes sees the index only. */
   setSkills(skills) {
     this.skills = skills;
-    if (this.attached) this._send({ type: 'skills.update', skills });
+    if (this.attached && this.has('skills')) this._send({ type: 'skills.update', skills });
   }
 
   /** One-line live context shown to the model (current tab). */
@@ -130,6 +136,9 @@ class Outrigger {
     switch (m.type) {
       case 'welcome':
         this.attached = true; this.retry = 0; this.clientId = m.client_id;
+        // Proposal 32: a gateway that lists no features predates negotiation (treat as legacy).
+        this.features = Array.isArray(m.features) ? new Set(m.features) : null;
+        this.welcome = m;
         this.platformAvailable = !!(m.platform && m.platform.available);
         this._status('attached');
         try { this.onWelcome?.(m); } catch {}

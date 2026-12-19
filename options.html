@@ -47,6 +47,17 @@
             <code>hermes outrigger pair --user &lt;id&gt;</code> (<code>otr_…</code>: chat goes through the Outrigger platform only).</small>
         </div>
         <div class="actions"><button class="btn" id="test">Test connection</button><span id="st"></span></div>
+        <div class="kv cred" id="cred" hidden></div>
+        <div class="field pair">
+          <label for="pairCode">Pair with a code</label>
+          <div class="row">
+            <input id="pairCode" placeholder="XXXX-XXXX" spellcheck="false" autocomplete="off" maxlength="12">
+            <button class="btn" id="pairBtn" type="button">Pair</button>
+          </div>
+          <small>Run <code>hermes outrigger pair --user &lt;id&gt; --code</code> (add <code>--admin</code> for your own devices)
+            on the Hermes machine and enter the code here within 10 minutes. The sidebar receives its token directly,
+            so no token passes through chat or the clipboard.</small>
+        </div>
       </div>
     </section>
 

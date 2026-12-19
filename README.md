@@ -187,6 +187,25 @@ the sidebar's tools and skills (for example, "ask Copilot …" from the terminal
   the outrigger plugin settings.
 - Borrowed calls show a "borrowed" tag on their activity line.
 
+### Pinned code, gateway notes and pairing codes
+
+- **Pinned code (proposal 30).** Approval cards for `run_js` and `wait_until`
+  have an extra button, "Allow this exact code". Hermes can then run the same
+  code (compared by hash) on the same site, in the same conversation, without
+  asking. Any change to the code asks again. An optional `label` names the
+  snippet on the card.
+- **Gateway notes (proposals 31-32).** The gateway's welcome message lists its
+  features and any warnings. If the gateway lacks something the sidebar uses
+  (skills, sharing, full results), the header shows "⚠ Gateway" with what is
+  missing, so you know to restart it. Hermes also gets a `why` when it can't
+  find a client.
+- **Pairing codes (proposal 33).** Run
+  `hermes outrigger pair --user <id> --code [--admin]` and enter the code under
+  settings → Connection → Pair with a code. The sidebar receives its token
+  directly, so no token passes through chat. Test connection now also shows
+  what the credential can do: owner or token, admin, toolset, and whether it can
+  share.
+
 ## Permissions
 
 It requests `<all_urls>`, `tabs`, `scripting`, `storage`, `debugger` (for `run_js` and `dev_watch`), `contextMenus`, `tabGroups` and `notifications`; `history` and `bookmarks` are optional and only requested when you turn them on. It can read any page you ask about, including logged-in pages. Turn off browser tools in settings to stop Hermes reading pages and calling tools in the browser (the sidebar then attaches the current page to your questions instead).

@@ -52,6 +52,11 @@ code{font-family:var(--mono);font-size:.88em;background:var(--code-bg);border:1p
 .sub.off{opacity:.45;pointer-events:none}
 .sub-title{display:block;font-size:12px;font-weight:600;margin:0 0 8px}
 .sub-title .hint{font-weight:400;color:var(--faint)}
+.cred{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin-top:14px;font-size:12.5px}
+.cred div:nth-child(odd){color:var(--muted)}
+.cred .warn{grid-column:1 / -1;color:var(--err-ink)}
+.field.pair{margin-top:18px;padding-top:16px;border-top:1px solid var(--border)}
+.row .btn{margin:3px;padding:5px 12px}
 .skill-list:empty::before{content:'No skills yet.';color:var(--faint);font-size:13px}
 .skill-item{display:flex;gap:12px;align-items:flex-start;padding:10px 0}
 .skill-item + .skill-item{border-top:1px solid var(--border)}

@@ -17,6 +17,7 @@ const BROWSER_TOOLS = [
     description: "Last resort (needs approval): run JS in the page, value returned as JSON. To read or check the page use get_page or snapshot instead.",
     parameters: { type: 'object', additionalProperties: false, required: ['code'], properties: {
       code: { type: 'string', description: 'An expression or IIFE; for await use (async () => { ... })()' },
+      label: { type: 'string', maxLength: 60, description: 'Short name for this snippet (e.g. "copilot: send"); the user can pin the exact code for the conversation' },
       tab: { type: 'integer' } } } },
   { name: 'snapshot', policy: 'auto',
     description: 'Outline of the page: links, buttons, fields, headings with refs like e14 (incl. shadow DOM). Use refs in click/fill/scroll/wait_for. text=true adds text lines.',
@@ -37,6 +38,7 @@ const BROWSER_TOOLS = [
   { name: 'wait_until', policy: 'confirm', timeout_s: 320,
     description: 'Wait in the page (up to 300 s) until a JS expression is truthy, or with stable=true also unchanged on two polls; returns its value. Code: approval or a site grant.',
     parameters: { type: 'object', additionalProperties: false, required: ['js'], properties: {
+      label: { type: 'string', maxLength: 60 },
       js: { type: 'string', description: 'Expression evaluated each poll, e.g. !document.querySelector(\'[aria-label="Stop"]\') && document.title' },
       timeout_s: { type: 'integer', minimum: 1, maximum: 300, description: 'Default 60' },
       interval_ms: { type: 'integer', minimum: 200, maximum: 10000, description: 'Default 1000' },

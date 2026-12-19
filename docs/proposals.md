@@ -1032,7 +1032,7 @@ Context: on 2026-12-19 the sidebar served as an inference route. A terminal sess
 borrowed it (shared clients), loaded the browser-held `copilot-chat` skill and had
 Copilot write a 39k-character demo site.
 
-Schedule: 27-29 first, in that order (implemented 2026-12-19), then 30-34.
+Schedule: 27-33 implemented 2026-12-19; 34 next.
 
 ## 27. Large results come back whole — implemented 2026-12-19
 
@@ -1073,7 +1073,7 @@ evaluates a JS condition in the page until the result is truthy (or, with `stabl
 unchanged across two polls), then returns that value. It runs code, so it has the
 `code` approval class and per-site grants apply. Maximum 300 s.
 
-## 30. Pinned snippets instead of blanket code grants — scheduled
+## 30. Pinned snippets instead of blanket code grants — implemented 2026-12-19
 
 **Problem.** For run_js the choice is a card every time, or "allow code on this site"
 for the whole conversation.
@@ -1081,7 +1081,7 @@ for the whole conversation.
 **Proposal.** Approve a named, hashed snippet once ("copilot-chat: send"). Partly
 covered by 28. What's left is ad-hoc run_js that Hermes reuses within a session.
 
-## 31. Say why `outrigger_tools` is empty — scheduled
+## 31. Say why `outrigger_tools` is empty — implemented 2026-12-19
 
 **Problem.** A stale chat binding showed up only as `{"clients": []}`, and the
 `/v1/outrigger/ws not mounted` warning sat in errors.log.
@@ -1092,7 +1092,7 @@ is off on the gateway or the client, the route isn't mounted (restart the gatewa
 or no clients are connected. The sidebar's status tooltip also shows gateway
 warnings.
 
-## 32. Feature negotiation, so restart order doesn't matter — scheduled
+## 32. Feature negotiation, so restart order doesn't matter — implemented 2026-12-19
 
 **Problem.** Plugin changes need a gateway restart, and reloading the extension first
 broke `skills.update` with `unknown_type`.
@@ -1101,7 +1101,7 @@ broke `skills.update` with `unknown_type`.
 artifacts and so on). The sidebar only sends what's listed and shows "gateway needs a
 restart for X" otherwise.
 
-## 33. Token management in the sidebar — scheduled
+## 33. Token management in the sidebar — implemented 2026-12-19
 
 **Problem.** Going from a non-admin token to an admin one and revoking the old one was
 all done by hand, and the tokens travelled through chat.
