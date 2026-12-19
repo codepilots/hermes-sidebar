@@ -132,6 +132,11 @@ Best effort, not a guarantee: unusual formats and names can slip through (name
 detection is English and heuristic), and Hermes's own server-side tools see pages
 unredacted. `run_js` results are redacted, but code can transform values.
 
+`wait_until` (proposal 29) waits inside the page until a JS expression is truthy,
+or until it is also unchanged on two polls with `stable: true` (for streamed
+replies). It saves a round trip per poll. It runs code, so it asks first, or
+uses an "allow running code" grant for the site.
+
 `run_js` attaches Chrome's debugger to the tab for the duration of the call, so
 Chrome shows its "started debugging this browser" bar briefly. It cannot run on
 `chrome://` pages or the Web Store, or while DevTools is attached to the tab.
@@ -153,8 +158,18 @@ how-tos such as "ask Copilot a question and read the reply". They're stored in
 - The format is the same as Hermes's `SKILL.md` (front matter `name` and
   `description`, then markdown). The settings page can create, edit, import
   and export skills.
+- Skills can also ship their own tools (proposal 28). A skill lists `sites` (for
+  example `copilot.com`) and `tools` (`name`, `description`, `parameters`, `code`).
+  Each tool is offered to Hermes as `<skill>.<tool>`, for example
+  `copilot-chat.ask`. Its code is the body of an async function that receives
+  `args`, and it runs in a tab on one of the skill's sites (never anywhere
+  else). You approve the code once, on the save card, which shows it in full.
+  After that the tool runs without prompts, except when it would send a
+  redacted value to the site. `examples/copilot-chat-ask.js` is a worked
+  example. In SKILL.md files the tools travel as one JSON line in the front
+  matter (`outrigger: {...}`).
 - Limits: 64 skills, names `a-z 0-9 -`, descriptions up to 200 characters,
-  bodies up to 50,000 characters. You need an outrigger plugin with skills
+  bodies up to 50,000 characters, 8 tools per skill and 40 in total. You need an outrigger plugin with skills
   support (`hello.skills` / `skills.update`).
 
 ### Sharing with your other Hermes sessions

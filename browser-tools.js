@@ -34,6 +34,14 @@ const BROWSER_TOOLS = [
     parameters: { type: 'object', additionalProperties: false, properties: {
       text: { type: 'string' }, ref: { type: 'string' }, selector: { type: 'string' }, gone: { type: 'boolean' },
       timeout_ms: { type: 'integer', minimum: 100, maximum: 15000 }, tab: { type: 'integer' } } } },
+  { name: 'wait_until', policy: 'confirm', timeout_s: 320,
+    description: 'Wait in the page (up to 300 s) until a JS expression is truthy, or with stable=true also unchanged on two polls; returns its value. Code: approval or a site grant.',
+    parameters: { type: 'object', additionalProperties: false, required: ['js'], properties: {
+      js: { type: 'string', description: 'Expression evaluated each poll, e.g. !document.querySelector(\'[aria-label="Stop"]\') && document.title' },
+      timeout_s: { type: 'integer', minimum: 1, maximum: 300, description: 'Default 60' },
+      interval_ms: { type: 'integer', minimum: 200, maximum: 10000, description: 'Default 1000' },
+      stable: { type: 'boolean', description: 'Also require the same value on two polls in a row (e.g. a streamed reply has finished)' },
+      tab: { type: 'integer' } } } },
   { name: 'fetch_as_user', policy: 'auto',
     description: "GET a URL on the tab's own site with the user's cookies; returns readable text (HTML) or JSON. Same site only.",
     parameters: { type: 'object', additionalProperties: false, required: ['url'], properties: {
@@ -90,10 +98,10 @@ const BROWSER_TOOLS = [
 
 const BROWSER_TOOL_POLICY = Object.fromEntries(BROWSER_TOOLS.map(t => [t.name, t.policy]));
 // "Hermes wants to …" on approval cards, where the tool name doesn't read well.
-const TOOL_VERB = { run_js: 'run code' };
+const TOOL_VERB = { run_js: 'run code', wait_until: 'wait on the page with code' };
 
 // Approval classes for "confirm" tools. Grants and reviewer auto-approval work per class.
-const TOOL_CLASS = { click: 'act', fill: 'act', fill_form: 'act', open_url: 'navigate', run_js: 'code', fetch_as_user: 'navigate', reveal: 'reveal',
+const TOOL_CLASS = { click: 'act', fill: 'act', fill_form: 'act', open_url: 'navigate', run_js: 'code', wait_until: 'code', fetch_as_user: 'navigate', reveal: 'reveal',
   screenshot: 'capture', dev_watch: 'debug', search_history: 'personal', search_bookmarks: 'personal' };
 const CLASS_LABEL = { act: 'page actions', navigate: 'opening pages', code: 'running code', reveal: 'revealing data',
   capture: 'screenshots', debug: 'debugging', personal: 'history and bookmarks' };
@@ -214,6 +222,28 @@ const BROWSER_HANDLERS = {
       await cdp('Runtime.releaseObjectGroup', { objectGroup: 'hermes' }).catch(() => {});
       await detach();
     }
+  },
+
+  // Proposal 29: one evaluation that polls inside the page, instead of a round trip per poll.
+  async wait_until({ js, timeout_s = 60, interval_ms = 1000, stable = false, tab }, ctx) {
+    const code = `(async () => {
+      const f = async () => (${js});
+      const end = Date.now() + ${Math.min(Math.max(timeout_s, 1), 300) * 1000};
+      let prev, polls = 0;
+      while (true) {
+        polls++;
+        let v, err = null;
+        try { v = await f(); } catch (e) { err = String(e && e.message || e); v = undefined; }
+        if (v) {
+          const s = JSON.stringify(v);
+          if (!${!!stable} || s === prev) return { met: true, value: v, polls, waited_ms: ${Math.min(Math.max(timeout_s, 1), 300) * 1000} - (end - Date.now()) };
+          prev = s;
+        } else prev = undefined;
+        if (Date.now() >= end) return { met: false, value: v === undefined ? null : v, polls, error: err };
+        await new Promise(r => setTimeout(r, ${Math.min(Math.max(interval_ms, 200), 10000)}));
+      }
+    })()`;
+    return BROWSER_HANDLERS.run_js({ code, tab }, ctx);
   },
 
   async snapshot({ tab, ...opts }) {

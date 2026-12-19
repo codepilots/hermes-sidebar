@@ -1032,9 +1032,9 @@ Context: on 2026-12-19 the sidebar served as an inference route. A terminal sess
 borrowed it (shared clients), loaded the browser-held `copilot-chat` skill and had
 Copilot write a 39k-character demo site.
 
-Schedule: 27-29 first, in that order, then 30-34.
+Schedule: 27-29 first, in that order (implemented 2026-12-19), then 30-34.
 
-## 27. Large results come back whole — scheduled, first
+## 27. Large results come back whole — implemented 2026-12-19
 
 **Problem.** The gateway caps a tool result at 20k characters. Copilot's page came back
 truncated, and the page couldn't fetch() to the laptop. It needed a gzip-in-a-URL
@@ -1046,7 +1046,7 @@ admin token), the gateway saves the full text under
 Hermes reads the rest with its file tools. Paired users keep plain truncation, since
 they have no file tools. The WebSocket already allows 4 MB messages.
 
-## 28. Skills that ship their own tools — scheduled, second
+## 28. Skills that ship their own tools — implemented 2026-12-19
 
 **Problem.** Every Copilot step was a hand-written run_js: typing, sending, polling and
 finding the reply in a SPAN. That's slow, fragile, and either needs an approval per
@@ -1063,7 +1063,7 @@ step or a blanket "allow code on this site".
   matches `sites`.
 - Editing the skill means a new save card.
 
-## 29. `wait_until`: wait in the browser, not over the lane — scheduled, third
+## 29. `wait_until`: wait in the browser, not over the lane — implemented 2026-12-19
 
 **Problem.** Waiting for Copilot took about six sleep-then-poll round trips through the
 gateway.

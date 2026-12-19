@@ -156,7 +156,9 @@ $('licence').addEventListener('click', ev => { if (ev.target === $('licence')) $
   const ssay = (t, cls = '') => { sst.textContent = t; sst.className = cls; };
   const btn = (text, fn) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = text; b.onclick = fn; return b; };
 
+  let editing = null;  // the stored skill being edited: its tools and sites are kept
   function open(s) {
+    editing = s;
     nm.value = s?.name || ''; ds.value = s?.description || ''; bd.value = s?.body || '';
     edit.hidden = false; ssay(''); (s ? bd : nm).focus();
   }
@@ -168,7 +170,9 @@ $('licence').addEventListener('click', ev => { if (ev.target === $('licence')) $
       const what = document.createElement('div'); what.className = 'what';
       const b = document.createElement('b'); b.textContent = s.name;
       const small = document.createElement('small');
-      small.textContent = (s.description || 'No description') + ` · updated ${new Date(s.updated).toLocaleDateString()}`;
+      small.textContent = (s.description || 'No description') +
+        (s.tools?.length ? ` · ${s.tools.length} tool${s.tools.length === 1 ? '' : 's'} (${s.tools.map(t => t.name).join(', ')}) on ${s.sites.join(', ')}` : '') +
+        ` · updated ${new Date(s.updated).toLocaleDateString()}`;
       what.append(b, small);
       const btns = document.createElement('div'); btns.className = 'btns';
       btns.append(
@@ -187,7 +191,10 @@ $('licence').addEventListener('click', ev => { if (ev.target === $('licence')) $
   $('skillNew').onclick = () => open(null);
   $('skillCancel').onclick = () => { edit.hidden = true; };
   $('skillSave').onclick = async () => {
-    try { await skillStore.save({ name: nm.value, description: ds.value, body: bd.value }); edit.hidden = true; flash(); }
+    try {
+      await skillStore.save({ name: nm.value, description: ds.value, body: bd.value, tools: editing?.tools, sites: editing?.sites });
+      edit.hidden = true; flash();
+    }
     catch (err) { ssay(err.message, 'bad'); }
   };
   $('skillImport').onclick = () => $('skillFile').click();

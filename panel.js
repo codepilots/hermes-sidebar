@@ -89,9 +89,26 @@ async function loadRedaction() {
     try { granted[perm] = await chrome.permissions.contains({ permissions: [perm] }); } catch { granted[perm] = false; }
   }
   outrigger.tools = BROWSER_TOOLS.filter(t => (t.name !== 'reveal' || redact) &&
-    (!OPTIONAL_TOOL_PERMISSION[t.name] || granted[OPTIONAL_TOOL_PERMISSION[t.name]]));
+    (!OPTIONAL_TOOL_PERMISSION[t.name] || granted[OPTIONAL_TOOL_PERMISSION[t.name]]))
+    .concat(await registerSkillTools());
   outrigger.redaction = { enabled: redact, categories: redact ? redactor.categories() : [] };
   outrigger.skills = await skillStore.index();
+}
+
+// Skill tools (proposal 28): "<skill>.<tool>" handlers, auto policy (the user approved the
+// code when the skill was saved), and disclosing (placeholders in args reach the site).
+let skillToolNames = new Set();
+async function registerSkillTools() {
+  const decls = await skillToolDecls();
+  const now = new Set(decls.map(d => d.name));
+  for (const n of skillToolNames) if (!now.has(n)) { delete BROWSER_HANDLERS[n]; delete BROWSER_TOOL_POLICY[n]; DISCLOSING_TOOLS.delete(n); }
+  for (const d of decls) {
+    BROWSER_HANDLERS[d.name] = (args, ctx) => runSkillTool(d.name, args, ctx);
+    BROWSER_TOOL_POLICY[d.name] = 'auto';
+    DISCLOSING_TOOLS.add(d.name);
+  }
+  skillToolNames = now;
+  return decls;
 }
 
 async function syncOutrigger() {
@@ -110,7 +127,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   checkKey();
   if (changes.reviewerAuto) reviewerAuto = changes.reviewerAuto.newValue !== false;
   if (changes.endpoint || changes.key || changes.browserTools || changes.redact || changes.redactCats || changes.redactSkip || changes.personalToolsChanged || changes.shareSessions) syncOutrigger();
-  if (changes.skills) skillStore.index().then(s => outrigger.setSkills(s));
+  if (changes.skills) loadRedaction().then(async () => { outrigger.setTools(outrigger.tools); outrigger.setSkills(await skillStore.index()); });
   if (changes.platformChat) platformPref = changes.platformChat.newValue !== false;
 });
 syncOutrigger();
@@ -258,7 +275,7 @@ function confirmCard(m, targetText, origin) {
     head.textContent = `Hermes wants to ${TOOL_VERB[m.tool] || m.tool.replace('_', ' ')}`;
     const where = document.createElement('div'); where.className = 'confirm-where'; where.textContent = targetText;
     const pre = document.createElement('pre'); pre.className = 'confirm-args';
-    pre.textContent = m.cardText || (m.tool === 'run_js' ? m.args.code : JSON.stringify(m.args, null, 2));
+    pre.textContent = m.cardText || (m.tool === 'run_js' ? m.args.code : m.tool === 'wait_until' ? m.args.js : JSON.stringify(m.args, null, 2));
     const parts = [head, where];
     if (m.review && m.review.reason) {
       const rv = document.createElement('div'); rv.className = 'confirm-review ' + m.review.verdict;
@@ -419,7 +436,7 @@ async function handleCall(m) {
   // left alone: arbitrary code with real values could send them anywhere.
   const shownArgs = m.args;
   let piiUsed = [];
-  if (m.tool !== 'run_js') {
+  if (m.tool !== 'run_js' && m.tool !== 'wait_until') {
     const u = redactor.unredactDeep(m.args);
     m.args = u.value; piiUsed = u.used;
   }

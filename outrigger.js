@@ -44,6 +44,12 @@ class Outrigger {
     if (this.attached) this._send({ type: 'bind', session_id: sessionId });
   }
 
+  /** Replace the offered tool list (e.g. a skill gained tools). */
+  setTools(tools) {
+    this.tools = tools;
+    if (this.attached) this._send({ type: 'tools.update', tools });
+  }
+
   /** Skills stored in this browser: [{name, description}]; Hermes sees the index only. */
   setSkills(skills) {
     this.skills = skills;
